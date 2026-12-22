@@ -1,0 +1,22 @@
+#---Azure Services ---
+openai            # Provides the AzureOpenAI client for calling Azure OpenAI models
+azure-storage-Blob # Uploads and downloads PDF files in Azure Blob Storage
+azure-search-documents # Creates Azure AI Search indexes, uploads document chunks, and runs searches
+
+
+# Pipeline
+pymupdf4llm              # Converts PDFs to Markdown
+langgraph                # Manages workflow steps and human review
+langchain-text-splitters # Splits text into smaller chunks
+python-dotenv            # Loads keys and endpoints from .env
+numpy                    # Performs numerical and similarity calculations
+
+
+# Application Insights -- Monitoring 
+azure-monitor-opentelemetry             # Sends app telemetry to Azure Application Insights
+opentelemetry-instrumentation-httpx     # Traces HTTP requests, including Azure OpenAI calls
+
+
+
+# tests
+pytest                          # Runs automated Python tests
