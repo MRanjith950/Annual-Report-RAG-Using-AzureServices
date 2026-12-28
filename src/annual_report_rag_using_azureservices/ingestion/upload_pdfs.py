@@ -1,17 +1,20 @@
 """
-three functions
-get_pdfs() : check or validate whether pdfs are available in local/ data directory 
+Entry point for uploading local annual-report PDFs to Azure Blob Storage.
 
-upload_pdf() : 
-    
+The planned ingestion step reads PDFs from a local directory and sends them
+to the configured blob container. 
 
-upload_all_pdfs():
+Configuration expected in .env:
+    AZURE_STORAGE_CONNECTION_STRING: Connection details for the storage account.
+    AZURE_STORAGE_CONTAINER: Destination container, such as annual-reports.
+    LOCAL_PDF_DIR: Source folder containing the PDFs, such as ./data/raw.
+
+Run this file from the project root:
+    python ingestion/upload_pdfs.py
 """
 
-from pathlib import Path
-from config import PDF_PATH 
 
-def get_pdfs():
-    if PDF_PATH:
-        raise ValueError("pdf file path is not found")
+def upload_all():
+    """
+    """
     pass
