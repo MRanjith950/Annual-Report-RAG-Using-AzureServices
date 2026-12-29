@@ -14,6 +14,11 @@ Run this file from the project root:
 """
 
 
+import sys
+from pathlib import Path
+from config import LOCAL_PDF_DIR
+from azure_clients import blob_container
+
 def upload_all():
     """
     """
