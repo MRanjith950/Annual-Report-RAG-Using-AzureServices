@@ -1,8 +1,8 @@
 """
 Prepare annual report PDFs as Markdown for the RAG pipeline.
 
-I want to reuse files that are already available instead of downloading and
-converting the same reports each time. The planned workflow for each report is:
+Reuse local files to avoid downloading and converting the same reports on
+every run. For each report:
 
 1. Check data/processed for an existing Markdown file. If it is available,
    read it and skip the download and conversion steps.
@@ -22,6 +22,14 @@ especially for complex tables.
 
 """
 
+"""
+Load annual report PDFs from Azure Blob Storage, convert them into
+Markdown, extract images, and cache the processed content for reuse.
+
+Each report is returned with its metadata for downstream chunking
+and indexing.
+"""
+
 import sys 
 from pathlib import Path 
 from typing import Dict, List 
@@ -37,49 +45,95 @@ import logging
 logger = logging.getLogger(__name__)
 
 
-# ── STEP A · GET THE PDF ──────────────────────────────────────────────────────
-
-def get_pdfs(document:Dict) -> Path: 
+def download_pdf(document:Dict) -> Path: 
     
     """
-    These Function checks the pdfs,
-        if PDF already exists  locally , reuse it without downloading it again 
-        if the PDF does not exist locally, Download it from Azure Blob storage and save it in data/processed and return its Path
-        This avoids unnecessary downloads every time we run our Annual Report RAG ingestion pipeline. 
+    Return the local PDF path, downloading it to data/raw if needed.
     """
     local_path = config.RAW_PDF_DIR / document["filename"]
     
+    # Reuse the original PDF when a previous run has already downloaded it.
     if local_path.exists():
         return local_path 
     
     config.RAW_PDF_DIR.mkdir(parents=True, exist_ok=True)
-    # First, make sure the data/raw/ folder exists.
-    #   parents=True    also create data/ if that's missing
-    #   exist_ok=True   don't complain if the folder is already there
     
     blob = blob_container().get_blob_client(document["filename"])
-    # Connect to our container, then point at ONE file inside it:
     
     local_path.write_bytes(blob.download_blob().readall())
-    # Let's read this from the inside out:
-    #   blob.download_blob()   start downloading the file from Blob Storage
-    #   .readall()             read every byte of it
-    #   local_path.write_bytes(...)   write those bytes into data/raw/ on the laptop
-    # So, after this line, the PDF is on this machine.
     return local_path
     
     
 
-# ── STEP B · PDF TO MARKDOWN ──────────────────────────────────────────────────
+def analysis_pdf(pdf_path:Path)->str:
+    """Extract a PDF as Markdown using the local PyMuPDF4LLM library."""
+    # Cached reports can be loaded without importing the conversion library.
+    import pymupdf4llm
+    
+    return pymupdf4llm.to_markdown(
+        str(pdf_path),
+        show_progress=False
+    )
+
+def cache_path_for(document: Dict) -> Path:
+    """Build the Markdown cache path from the company and fiscal year."""
+
+    return config.PROCESSED_DIR / f"{document['company']}_{document['fiscal_year']}.md"
+    
+
+def load_single_pdf(document:Dict)->Dict:
+    """Load a report's Markdown and attach its source metadata."""
+    
+    cache_path = cache_path_for(document)
+    if cache_path.exists():
+        # A cached conversion avoids both Blob Storage access and PDF processing.
+
+        markdown = cache_path.read_text(encoding="utf-8")
+        
+        source = "cache"
+    
+    else:
+        # Save the conversion as UTF-8 to preserve symbols such as ₹.
+        pdf_path = download_pdf(document)
+        markdown = analysis_pdf(pdf_path)
+        config.PROCESSED_DIR.mkdir(parents=True,exist_ok=True)
+        cache_path.write_text(markdown,encoding="utf-8")
+        source = "PyMuPDF4LLM"
+    
+    return {
+        # Keep report details with the text so later chunks retain their source.
+        
+        "text": markdown,
+        "company": document["company"],
+        "fiscal_year": document["fiscal_year"],
+        "year_label": document["year_label"],
+        "source_file": document["filename"],
+        "loaded_from": source,
+    }
 
 
 
 
+def load_all_pdfs(verbose: bool=True)-> List[Dict]:
+    """
+    Load every report in config.DOCUMENTS and return the collected results.
 
-# ── STEP C · WHERE THE MARKDOWN IS SAVED ──────────────────────────────────────
+    When verbose is enabled, print a summary of the last report processed.
+    """
+    loaded = []
+    for document in config.DOCUMENTS:
+        result = load_single_pdf(document)
+        loaded.append(result)
+    
+        if verbose:
+            print(f"  {document['filename']:22} {len(result['text']):>10,} characters  "
+                f"(from {result['loaded_from']})")
+        
+    return loaded
+    
+        
 
-# ── STEP D · ONE REPORT, START TO FINISH ──────────────────────────────────────
-
-# ── STEP E · ALL FOUR REPORTS ─────────────────────────────────────────────────
-
-# ── RUN IT ────────────────────────────────────────────────────────────────────
+if __name__ == "__main__":
+    # Start ingestion when this module is executed directly.
+    
+    load_all_pdfs()

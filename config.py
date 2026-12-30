@@ -17,6 +17,7 @@ DATA_DIR = PROJECT_ROOT / "data"                        # everything this pipeli
 RAW_PDF_DIR = DATA_DIR / "raw"                          # PDFs downloaded from Blob Storage land here
 PROCESSED_DIR = DATA_DIR / "processed"                  # markdown from PyMuPDF4LLM is cached here
 
+
 # Where upload_pdfs.py finds the PDFs to send to Blob Storage. Put the four
 # reports in azure_based/pdfs/, or point LOCAL_PDF_DIR in .env at another folder.
 LOCAL_PDF_DIR = Path(os.getenv("LOCAL_PDF_DIR", "pdfs")).expanduser()  # expanduser turns ~ into your home folder
